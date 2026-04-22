@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>920</width>
-    <height>640</height>
+    <height>720</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -169,6 +169,97 @@
       <property name="placeholderText">
        <string>串口收到的数据将显示在这里…</string>
       </property>
+     </widget>
+    </item>
+    <item>
+     <widget class="QGroupBox" name="groupGauges">
+      <property name="title">
+       <string>千分表读数（DT 行以回车 0x0D 结尾；每行第 8～20 字节为测量值，首行→表 1、次行→表 2）</string>
+      </property>
+      <layout class="QGridLayout" name="gridGauges">
+       <property name="horizontalSpacing">
+        <number>24</number>
+       </property>
+       <property name="verticalSpacing">
+        <number>8</number>
+       </property>
+       <item row="0" column="0">
+        <widget class="QLabel" name="labelGauge1">
+         <property name="text">
+          <string>千分表 1</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignHCenter|Qt::AlignBottom</set>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">font-weight: 600; font-size: 11pt; color: #2c3e50;</string>
+         </property>
+        </widget>
+       </item>
+       <item row="0" column="1">
+        <widget class="QLabel" name="labelGauge2">
+         <property name="text">
+          <string>千分表 2</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignHCenter|Qt::AlignBottom</set>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">font-weight: 600; font-size: 11pt; color: #2c3e50;</string>
+         </property>
+        </widget>
+       </item>
+       <item row="1" column="0">
+        <widget class="QLabel" name="labelGaugeDial1">
+         <property name="minimumSize">
+          <size>
+           <width>200</width>
+           <height>200</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>200</width>
+           <height>200</height>
+          </size>
+         </property>
+         <property name="text">
+          <string>—</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignCenter</set>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item row="1" column="1">
+        <widget class="QLabel" name="labelGaugeDial2">
+         <property name="minimumSize">
+          <size>
+           <width>200</width>
+           <height>200</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>200</width>
+           <height>200</height>
+          </size>
+         </property>
+         <property name="text">
+          <string>—</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignCenter</set>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+      </layout>
      </widget>
     </item>
     <item>

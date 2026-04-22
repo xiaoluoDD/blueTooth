@@ -9,6 +9,8 @@
 #ifndef UI_MAINWINDOW_H
 #define UI_MAINWINDOW_H
 
+#include <QtCore/QSize>
+#include <QtCore/QString>
 #include <QtCore/QVariant>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
@@ -56,6 +58,12 @@ public:
     QLabel *labelTcpState;
     QLabel *labelReceiveTitle;
     QPlainTextEdit *editReceive;
+    QGroupBox *groupGauges;
+    QGridLayout *gridGauges;
+    QLabel *labelGauge1;
+    QLabel *labelGauge2;
+    QLabel *labelGaugeDial1;
+    QLabel *labelGaugeDial2;
     QLabel *labelSendTitle;
     QPlainTextEdit *editSend;
     QHBoxLayout *horizontalLayout_send;
@@ -71,7 +79,7 @@ public:
     {
         if (MainWindow->objectName().isEmpty())
             MainWindow->setObjectName("MainWindow");
-        MainWindow->resize(920, 640);
+        MainWindow->resize(920, 720);
         centralwidget = new QWidget(MainWindow);
         centralwidget->setObjectName("centralwidget");
         verticalLayout_main = new QVBoxLayout(centralwidget);
@@ -195,6 +203,47 @@ public:
 
         verticalLayout_main->addWidget(editReceive);
 
+        groupGauges = new QGroupBox(centralwidget);
+        groupGauges->setObjectName("groupGauges");
+        gridGauges = new QGridLayout(groupGauges);
+        gridGauges->setObjectName("gridGauges");
+        gridGauges->setHorizontalSpacing(24);
+        gridGauges->setVerticalSpacing(8);
+        labelGauge1 = new QLabel(groupGauges);
+        labelGauge1->setObjectName("labelGauge1");
+        labelGauge1->setAlignment(Qt::AlignHCenter|Qt::AlignBottom);
+        labelGauge1->setStyleSheet(QString::fromUtf8("font-weight: 600; font-size: 11pt; color: #2c3e50;"));
+
+        gridGauges->addWidget(labelGauge1, 0, 0, 1, 1);
+
+        labelGauge2 = new QLabel(groupGauges);
+        labelGauge2->setObjectName("labelGauge2");
+        labelGauge2->setAlignment(Qt::AlignHCenter|Qt::AlignBottom);
+        labelGauge2->setStyleSheet(QString::fromUtf8("font-weight: 600; font-size: 11pt; color: #2c3e50;"));
+
+        gridGauges->addWidget(labelGauge2, 0, 1, 1, 1);
+
+        labelGaugeDial1 = new QLabel(groupGauges);
+        labelGaugeDial1->setObjectName("labelGaugeDial1");
+        labelGaugeDial1->setMinimumSize(QSize(200, 200));
+        labelGaugeDial1->setMaximumSize(QSize(200, 200));
+        labelGaugeDial1->setAlignment(Qt::AlignCenter);
+        labelGaugeDial1->setWordWrap(true);
+
+        gridGauges->addWidget(labelGaugeDial1, 1, 0, 1, 1);
+
+        labelGaugeDial2 = new QLabel(groupGauges);
+        labelGaugeDial2->setObjectName("labelGaugeDial2");
+        labelGaugeDial2->setMinimumSize(QSize(200, 200));
+        labelGaugeDial2->setMaximumSize(QSize(200, 200));
+        labelGaugeDial2->setAlignment(Qt::AlignCenter);
+        labelGaugeDial2->setWordWrap(true);
+
+        gridGauges->addWidget(labelGaugeDial2, 1, 1, 1, 1);
+
+
+        verticalLayout_main->addWidget(groupGauges);
+
         labelSendTitle = new QLabel(centralwidget);
         labelSendTitle->setObjectName("labelSendTitle");
 
@@ -283,6 +332,11 @@ public:
         labelTcpState->setText(QCoreApplication::translate("MainWindow", "TCP\357\274\232\346\234\252\350\277\236\346\216\245", nullptr));
         labelReceiveTitle->setText(QCoreApplication::translate("MainWindow", "\346\216\245\346\224\266\345\214\272", nullptr));
         editReceive->setPlaceholderText(QCoreApplication::translate("MainWindow", "\344\270\262\345\217\243\346\224\266\345\210\260\347\232\204\346\225\260\346\215\256\345\260\206\346\230\276\347\244\272\345\234\250\350\277\231\351\207\214\342\200\246", nullptr));
+        groupGauges->setTitle(QCoreApplication::translate("MainWindow", "Dial gauges (DT lines end with CR; bytes 8~20 per line; line1/line2)", nullptr));
+        labelGauge1->setText(QCoreApplication::translate("MainWindow", "Gauge 1", nullptr));
+        labelGauge2->setText(QCoreApplication::translate("MainWindow", "Gauge 2", nullptr));
+        labelGaugeDial1->setText(QCoreApplication::translate("MainWindow", "\342\200\224", nullptr));
+        labelGaugeDial2->setText(QCoreApplication::translate("MainWindow", "\342\200\224", nullptr));
         labelSendTitle->setText(QCoreApplication::translate("MainWindow", "\345\217\221\351\200\201\345\214\272\357\274\210\345\217\257\346\211\213\345\212\250\350\276\223\345\205\245\350\257\267\346\261\202\346\214\207\344\273\244\357\274\211", nullptr));
         editSend->setPlaceholderText(QCoreApplication::translate("MainWindow", "\350\276\223\345\205\245\350\246\201\345\217\221\351\200\201\345\210\260\344\270\262\345\217\243\347\232\204\345\206\205\345\256\271\342\200\246", nullptr));
         btnSendOnce->setText(QCoreApplication::translate("MainWindow", "\347\253\213\345\215\263\345\217\221\351\200\201", nullptr));

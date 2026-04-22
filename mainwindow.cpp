@@ -1,7 +1,9 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 
+#include <QFont>
 #include <QHostAddress>
+#include <QLabel>
 #include <QMessageBox>
 #include <QSerialPort>
 #include <QSerialPortInfo>
@@ -47,6 +49,41 @@ void updateIntervalHint(QLabel *label, int intervalMs)
     const double hz = 1000.0 / static_cast<double>(intervalMs);
     label->setText(QStringLiteral("（约 %1 Hz）").arg(hz, 0, 'f', 2));
 }
+
+/// 千分表字段按字节转 ASCII（Latin-1）；只去掉首尾 0x00，避免误删数字里的合法字符。
+QString gaugeFieldToAsciiText(const QByteArray &field)
+{
+    QString s = QString::fromLatin1(field);
+    while (!s.isEmpty() && s.back().unicode() == 0)
+        s.chop(1);
+    while (!s.isEmpty() && s.front().unicode() == 0)
+        s.remove(0, 1);
+    return s;
+}
+
+/// 省略小数点前的多余前导 0（保留负号；整数全 0 时显示为 0）。
+QString stripLeadingZerosBeforeDecimal(const QString &input)
+{
+    int i = 0;
+    QString sign;
+    if (i < input.size() && (input.at(i) == QLatin1Char('-') || input.at(i) == QLatin1Char('+'))) {
+        sign = input.at(i);
+        ++i;
+    }
+    const int dot = input.indexOf(QLatin1Char('.'), i);
+    if (dot < 0)
+        return input;
+
+    QString intPart = input.mid(i, dot - i);
+    const QString tail = input.mid(dot);
+
+    while (intPart.size() > 1 && intPart.at(0) == QLatin1Char('0'))
+        intPart.remove(0, 1);
+    if (intPart.isEmpty())
+        intPart = QStringLiteral("0");
+
+    return sign + intPart + tail;
+}
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent)
@@ -83,6 +120,28 @@ MainWindow::MainWindow(QWidget *parent)
 
     refreshSerialPorts();
     updatePlcForwardGateUi();
+    setupGaugeDialLook();
+}
+
+void MainWindow::setupGaugeDialLook()
+{
+    const QString dialStyle = QStringLiteral(
+        "QLabel {"
+        "  background-color: #f4f7fb;"
+        "  border: 5px solid #1e4976;"
+        "  border-radius: 100px;"
+        "  color: #0c1929;"
+        "  padding: 14px;"
+        "}");
+    for (QLabel *dial : {ui->labelGaugeDial1, ui->labelGaugeDial2}) {
+        dial->setAlignment(Qt::AlignCenter);
+        dial->setWordWrap(true);
+        QFont f = dial->font();
+        f.setPointSize(15);
+        f.setBold(true);
+        dial->setFont(f);
+        dial->setStyleSheet(dialStyle);
+    }
 }
 
 MainWindow::~MainWindow()
@@ -128,6 +187,7 @@ void MainWindow::toggleSerialPort()
             return;
         }
         m_serialOpen = true;
+        clearGaugeDisplays();
         ui->btnSerialToggle->setText(QStringLiteral("关闭串口"));
         ui->labelSerialState->setText(QStringLiteral("串口：已打开（%1）").arg(portName));
         ui->comboPort->setEnabled(false);
@@ -136,6 +196,7 @@ void MainWindow::toggleSerialPort()
     } else {
         m_sendTimer->stop();
         ui->checkAutoSend->setChecked(false);
+        clearGaugeDisplays();
         m_serial->close();
         m_serialOpen = false;
         ui->btnSerialToggle->setText(QStringLiteral("打开串口"));
@@ -245,10 +306,78 @@ void MainWindow::appendReceive(const QByteArray &data)
     ui->editReceive->moveCursor(QTextCursor::End);
 }
 
+void MainWindow::clearGaugeDisplays()
+{
+    m_serialGaugeBuffer.clear();
+    m_nextGaugeLineToFirst = true;
+    ui->labelGaugeDial1->setText(QStringLiteral("—"));
+    ui->labelGaugeDial2->setText(QStringLiteral("—"));
+}
+
+void MainWindow::appendSerialForGaugeParsing(const QByteArray &chunk)
+{
+    if (chunk.isEmpty())
+        return;
+    m_serialGaugeBuffer.append(chunk);
+    // 每行以 0x0D 结束；单行 20 字节数据 + CR（与 DT10000-000004.5135M 一致）
+    static constexpr int kMinDtLineDataBytes = 20;
+    static constexpr int kGaugeFieldOffset = 7;
+    static constexpr int kGaugeFieldLength = 13;
+
+    while (true) {
+        // 去掉第一个 DT 之前的杂字节（如 FA 8E），否则会拼成「乱码+第一行」被判无效，
+        // 却仍删到第一个 CR，把整段第一行丢掉，下一行误写入千分表 1，两块表都显示成第二路数值。
+        const int dtPos = m_serialGaugeBuffer.indexOf("DT");
+        if (dtPos < 0) {
+            if (m_serialGaugeBuffer.size() > 256)
+                m_serialGaugeBuffer.clear();
+            break;
+        }
+        if (dtPos > 0)
+            m_serialGaugeBuffer.remove(0, dtPos);
+
+        const int crPos = m_serialGaugeBuffer.indexOf('\r');
+        if (crPos < 0)
+            break;
+
+        // CR 应在第 20 个数据字节之后（下标 0..19 为数据，CR 在下标 20）
+        if (crPos < kMinDtLineDataBytes) {
+            m_serialGaugeBuffer.remove(0, crPos + 1);
+            if (m_serialGaugeBuffer.startsWith('\n'))
+                m_serialGaugeBuffer.remove(0, 1);
+            continue;
+        }
+
+        QByteArray line = m_serialGaugeBuffer.left(crPos);
+        m_serialGaugeBuffer.remove(0, crPos + 1);
+        if (m_serialGaugeBuffer.startsWith('\n'))
+            m_serialGaugeBuffer.remove(0, 1);
+
+        if (line.startsWith("DT")) {
+            const QByteArray core = line.left(kMinDtLineDataBytes);
+            if (core.size() < kMinDtLineDataBytes)
+                continue;
+            const QByteArray field = core.mid(kGaugeFieldOffset, kGaugeFieldLength);
+            const QString text = stripLeadingZerosBeforeDecimal(gaugeFieldToAsciiText(field));
+            if (m_nextGaugeLineToFirst) {
+                ui->labelGaugeDial1->setText(text);
+                m_nextGaugeLineToFirst = false;
+            } else {
+                ui->labelGaugeDial2->setText(text);
+                m_nextGaugeLineToFirst = true;
+            }
+        }
+    }
+
+    if (m_serialGaugeBuffer.size() > 8192)
+        m_serialGaugeBuffer.clear();
+}
+
 void MainWindow::onSerialReadyRead()
 {
     const QByteArray chunk = m_serial->readAll();
     appendReceive(chunk);
+    appendSerialForGaugeParsing(chunk);
 
     if (m_tcp->state() == QAbstractSocket::ConnectedState && m_plcForwardAllowed)
         m_tcp->write(chunk);
