@@ -10,6 +10,7 @@
 #include <QHostAddress>
 #include <QLabel>
 #include <QMessageBox>
+#include <QSettings>
 #include <QSerialPort>
 #include <QSerialPortInfo>
 #include <QTcpSocket>
@@ -106,6 +107,7 @@ MainWindow::MainWindow(QWidget *parent)
     updateIntervalHint(ui->labelHzHint, ui->spinIntervalMs->value());
 
     connect(ui->btnRefreshPorts, &QPushButton::clicked, this, &MainWindow::refreshSerialPorts);
+    connect(ui->btnSaveSerialConfig, &QPushButton::clicked, this, &MainWindow::saveSerialConfig);
     connect(ui->btnSerialToggle, &QPushButton::clicked, this, &MainWindow::toggleSerialPort);
     connect(ui->btnSendOnce, &QPushButton::clicked, this, &MainWindow::sendManual);
     connect(ui->checkAutoSend, &QCheckBox::toggled, this, &MainWindow::onAutoSendToggled);
@@ -116,12 +118,14 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_serial, &QSerialPort::errorOccurred, this, &MainWindow::onSerialError);
 
     connect(ui->btnTcpToggle, &QPushButton::clicked, this, &MainWindow::toggleTcp);
+    connect(ui->btnSaveTcpConfig, &QPushButton::clicked, this, &MainWindow::saveTcpConfig);
     connect(m_tcp, &QTcpSocket::connected, this, &MainWindow::onTcpConnected);
     connect(m_tcp, &QTcpSocket::disconnected, this, &MainWindow::onTcpDisconnected);
     connect(m_tcp, &QTcpSocket::readyRead, this, &MainWindow::onTcpReadyRead);
     connect(m_tcp, &QTcpSocket::errorOccurred, this, &MainWindow::onTcpError);
 
     refreshSerialPorts();
+    loadConfig();
     updatePlcForwardGateUi();
     setupGaugeDialLook();
 }
@@ -166,6 +170,56 @@ void MainWindow::refreshSerialPorts()
         if (idx >= 0)
             ui->comboPort->setCurrentIndex(idx);
     }
+}
+
+void MainWindow::loadConfig()
+{
+    const QString cfgPath = QCoreApplication::applicationDirPath() + QStringLiteral("/config.ini");
+    QSettings cfg(cfgPath, QSettings::IniFormat);
+
+    const QString savedPort = cfg.value(QStringLiteral("serial/portName")).toString();
+    if (!savedPort.isEmpty()) {
+        const int idx = ui->comboPort->findData(savedPort);
+        if (idx >= 0)
+            ui->comboPort->setCurrentIndex(idx);
+    }
+
+    const QString savedBaud = cfg.value(QStringLiteral("serial/baudRate")).toString();
+    if (!savedBaud.isEmpty()) {
+        const int idx = ui->comboBaud->findText(savedBaud);
+        if (idx >= 0)
+            ui->comboBaud->setCurrentIndex(idx);
+        else
+            ui->comboBaud->setCurrentText(savedBaud);
+    }
+
+    const QString savedIp = cfg.value(QStringLiteral("tcp/ip")).toString();
+    if (!savedIp.isEmpty())
+        ui->editPlcIp->setText(savedIp);
+    const int savedPortValue = cfg.value(QStringLiteral("tcp/port"), ui->spinPlcPort->value()).toInt();
+    ui->spinPlcPort->setValue(savedPortValue);
+}
+
+void MainWindow::saveSerialConfig()
+{
+    const QString cfgPath = QCoreApplication::applicationDirPath() + QStringLiteral("/config.ini");
+    QSettings cfg(cfgPath, QSettings::IniFormat);
+    cfg.setValue(QStringLiteral("serial/portName"), ui->comboPort->currentData().toString());
+    cfg.setValue(QStringLiteral("serial/baudRate"), ui->comboBaud->currentText());
+    cfg.sync();
+    QMessageBox::information(this, QStringLiteral("保存配置"),
+                             QStringLiteral("串口配置已保存到\n%1").arg(cfgPath));
+}
+
+void MainWindow::saveTcpConfig()
+{
+    const QString cfgPath = QCoreApplication::applicationDirPath() + QStringLiteral("/config.ini");
+    QSettings cfg(cfgPath, QSettings::IniFormat);
+    cfg.setValue(QStringLiteral("tcp/ip"), ui->editPlcIp->text().trimmed());
+    cfg.setValue(QStringLiteral("tcp/port"), ui->spinPlcPort->value());
+    cfg.sync();
+    QMessageBox::information(this, QStringLiteral("保存配置"),
+                             QStringLiteral("TCP 配置已保存到\n%1").arg(cfgPath));
 }
 
 void MainWindow::toggleSerialPort()

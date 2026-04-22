@@ -43,6 +43,7 @@ public:
     QPushButton *btnRefreshPorts;
     QLabel *labelBaud;
     QComboBox *comboBaud;
+    QPushButton *btnSaveSerialConfig;
     QPushButton *btnSerialToggle;
     QGroupBox *groupPlc;
     QGridLayout *gridPlc;
@@ -51,6 +52,7 @@ public:
     QLabel *labelPlcPort;
     QSpinBox *spinPlcPort;
     QLabel *labelPlcForwardGate;
+    QPushButton *btnSaveTcpConfig;
     QPushButton *btnTcpToggle;
     QGroupBox *groupStatus;
     QVBoxLayout *verticalLayout_status;
@@ -120,10 +122,15 @@ public:
 
         gridSerial->addWidget(comboBaud, 1, 1, 1, 2);
 
+        btnSaveSerialConfig = new QPushButton(groupSerial);
+        btnSaveSerialConfig->setObjectName("btnSaveSerialConfig");
+
+        gridSerial->addWidget(btnSaveSerialConfig, 2, 0, 1, 3);
+
         btnSerialToggle = new QPushButton(groupSerial);
         btnSerialToggle->setObjectName("btnSerialToggle");
 
-        gridSerial->addWidget(btnSerialToggle, 2, 0, 1, 3);
+        gridSerial->addWidget(btnSerialToggle, 3, 0, 1, 3);
 
 
         horizontalLayout_top->addWidget(groupSerial);
@@ -161,10 +168,15 @@ public:
 
         gridPlc->addWidget(labelPlcForwardGate, 2, 0, 1, 2);
 
+        btnSaveTcpConfig = new QPushButton(groupPlc);
+        btnSaveTcpConfig->setObjectName("btnSaveTcpConfig");
+
+        gridPlc->addWidget(btnSaveTcpConfig, 3, 0, 1, 2);
+
         btnTcpToggle = new QPushButton(groupPlc);
         btnTcpToggle->setObjectName("btnTcpToggle");
 
-        gridPlc->addWidget(btnTcpToggle, 3, 0, 1, 2);
+        gridPlc->addWidget(btnTcpToggle, 4, 0, 1, 2);
 
 
         horizontalLayout_top->addWidget(groupPlc);
@@ -300,12 +312,14 @@ public:
         comboBaud->setItemText(6, QCoreApplication::translate("MainWindow", "460800", nullptr));
         comboBaud->setItemText(7, QCoreApplication::translate("MainWindow", "921600", nullptr));
 
+        btnSaveSerialConfig->setText(QCoreApplication::translate("MainWindow", "\344\277\235\345\255\230\344\270\262\345\217\243\351\205\215\347\275\256", nullptr));
         btnSerialToggle->setText(QCoreApplication::translate("MainWindow", "\346\211\223\345\274\200\344\270\262\345\217\243", nullptr));
         groupPlc->setTitle(QCoreApplication::translate("MainWindow", "PLC\357\274\210TCP \346\234\215\345\212\241\347\253\257\357\274\211", nullptr));
         labelPlcIp->setText(QCoreApplication::translate("MainWindow", "IP", nullptr));
         editPlcIp->setPlaceholderText(QCoreApplication::translate("MainWindow", "\344\276\213\345\246\202 192.168.1.10", nullptr));
         labelPlcPort->setText(QCoreApplication::translate("MainWindow", "\347\253\257\345\217\243", nullptr));
         labelPlcForwardGate->setText(QCoreApplication::translate("MainWindow", "\350\275\254\345\217\221\351\227\250\346\216\247\357\274\232\346\234\252\350\277\236\346\216\245 PLC", nullptr));
+        btnSaveTcpConfig->setText(QCoreApplication::translate("MainWindow", "\344\277\235\345\255\230 TCP \351\205\215\347\275\256", nullptr));
         btnTcpToggle->setText(QCoreApplication::translate("MainWindow", "\350\277\236\346\216\245 PLC", nullptr));
         groupStatus->setTitle(QCoreApplication::translate("MainWindow", "\347\212\266\346\200\201", nullptr));
         labelSerialState->setText(QCoreApplication::translate("MainWindow", "\344\270\262\345\217\243\357\274\232\346\234\252\346\211\223\345\274\200", nullptr));

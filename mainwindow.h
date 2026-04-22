@@ -26,6 +26,8 @@ public:
 private slots:
     void refreshSerialPorts();
     void toggleSerialPort();
+    void saveSerialConfig();
+    void saveTcpConfig();
     void sendManual();
     void onAutoSendToggled(bool on);
     void onSendIntervalMsChanged(int ms);
@@ -47,6 +49,7 @@ private:
     void appendSerialForGaugeParsing(const QByteArray &chunk);
     void clearGaugeDisplays();
     void setupGaugeDialLook();
+    void loadConfig();
     void writeLogLine(const QString &line);
     QString bytesToLogPayload(const QByteArray &data) const;
 

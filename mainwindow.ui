@@ -60,6 +60,13 @@
           </widget>
          </item>
          <item row="2" column="0" colspan="3">
+          <widget class="QPushButton" name="btnSaveSerialConfig">
+           <property name="text">
+            <string>保存串口配置</string>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="0" colspan="3">
           <widget class="QPushButton" name="btnSerialToggle">
            <property name="text">
             <string>打开串口</string>
@@ -120,6 +127,13 @@
           </widget>
          </item>
          <item row="3" column="0" colspan="2">
+          <widget class="QPushButton" name="btnSaveTcpConfig">
+           <property name="text">
+            <string>保存 TCP 配置</string>
+           </property>
+          </widget>
+         </item>
+         <item row="4" column="0" colspan="2">
           <widget class="QPushButton" name="btnTcpToggle">
            <property name="text">
             <string>连接 PLC</string>
