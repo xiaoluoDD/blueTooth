@@ -1,7 +1,12 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 
+#include <QCoreApplication>
+#include <QDate>
+#include <QDateTime>
+#include <QDir>
 #include <QFont>
+#include <QFile>
 #include <QHostAddress>
 #include <QLabel>
 #include <QMessageBox>
@@ -116,8 +121,6 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_tcp, &QTcpSocket::readyRead, this, &MainWindow::onTcpReadyRead);
     connect(m_tcp, &QTcpSocket::errorOccurred, this, &MainWindow::onTcpError);
 
-    connect(ui->btnClearReceive, &QPushButton::clicked, ui->editReceive, &QPlainTextEdit::clear);
-
     refreshSerialPorts();
     updatePlcForwardGateUi();
     setupGaugeDialLook();
@@ -222,6 +225,7 @@ void MainWindow::sendManual()
     if (payload.isEmpty())
         return;
     const qint64 n = m_serial->write(payload);
+    writeLogLine(QStringLiteral("[SERIAL_TX_MANUAL] %1").arg(bytesToLogPayload(payload)));
     if (n != payload.size()) {
         QMessageBox::warning(this, QStringLiteral("发送"),
                              QStringLiteral("写入不完整或失败：%1").arg(m_serial->errorString()));
@@ -254,8 +258,44 @@ void MainWindow::onAutoSendTick()
     if (!m_serialOpen)
         return;
     const QByteArray payload = buildSendPayload();
-    if (!payload.isEmpty())
+    if (!payload.isEmpty()) {
         m_serial->write(payload);
+        writeLogLine(QStringLiteral("[SERIAL_TX_AUTO] %1").arg(bytesToLogPayload(payload)));
+    }
+}
+
+QString MainWindow::bytesToLogPayload(const QByteArray &data) const
+{
+    const QString ascii = QString::fromLatin1(data);
+    return QStringLiteral("HEX[%1] ASCII[%2]")
+        .arg(QString::fromLatin1(data.toHex(' ')),
+             ascii);
+}
+
+void MainWindow::writeLogLine(const QString &line)
+{
+    const QDate today = QDate::currentDate();
+    const QString logsDirPath = QCoreApplication::applicationDirPath() + QStringLiteral("/logs");
+    QDir logsDir(logsDirPath);
+    if (!logsDir.exists())
+        logsDir.mkpath(QStringLiteral("."));
+
+    const QString logFilePath = logsDir.filePath(today.toString(QStringLiteral("yyyy-MM-dd")) + QStringLiteral(".log"));
+    QFile file(logFilePath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
+        return;
+
+    // 跨天时写入分隔行，便于定位切换点。
+    if (m_logDate.isValid() && m_logDate != today) {
+        file.write("===== new day =====\n");
+    }
+    m_logDate = today;
+
+    const QByteArray logLine =
+        (QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss.zzz "))
+         + line + QLatin1Char('\n'))
+            .toUtf8();
+    file.write(logLine);
 }
 
 void MainWindow::updatePlcForwardGateUi()
@@ -291,19 +331,6 @@ void MainWindow::applyPlcForwardGateFromTcp(const QByteArray &data)
     }
     if (changed)
         updatePlcForwardGateUi();
-}
-
-void MainWindow::appendReceive(const QByteArray &data)
-{
-    if (data.isEmpty())
-        return;
-    QString line = QString::fromUtf8(data);
-    if (line.contains(QChar::ReplacementCharacter)) {
-        line = QStringLiteral("[HEX] ") + QString::fromLatin1(data.toHex(' '));
-    }
-    ui->editReceive->moveCursor(QTextCursor::End);
-    ui->editReceive->insertPlainText(line);
-    ui->editReceive->moveCursor(QTextCursor::End);
 }
 
 void MainWindow::clearGaugeDisplays()
@@ -376,11 +403,13 @@ void MainWindow::appendSerialForGaugeParsing(const QByteArray &chunk)
 void MainWindow::onSerialReadyRead()
 {
     const QByteArray chunk = m_serial->readAll();
-    appendReceive(chunk);
+    writeLogLine(QStringLiteral("[SERIAL_RX] %1").arg(bytesToLogPayload(chunk)));
     appendSerialForGaugeParsing(chunk);
 
-    if (m_tcp->state() == QAbstractSocket::ConnectedState && m_plcForwardAllowed)
+    if (m_tcp->state() == QAbstractSocket::ConnectedState && m_plcForwardAllowed) {
         m_tcp->write(chunk);
+        writeLogLine(QStringLiteral("[TCP_TX_FORWARD] %1").arg(bytesToLogPayload(chunk)));
+    }
 }
 
 void MainWindow::onSerialError(QSerialPort::SerialPortError error)
@@ -442,14 +471,10 @@ void MainWindow::onTcpDisconnected()
 void MainWindow::onTcpReadyRead()
 {
     const QByteArray data = m_tcp->readAll();
+    writeLogLine(QStringLiteral("[TCP_RX] %1").arg(bytesToLogPayload(data)));
     applyPlcForwardGateFromTcp(data);
-    ui->editReceive->moveCursor(QTextCursor::End);
-    ui->editReceive->insertPlainText(QStringLiteral("\n[PLC→] "));
-    QString line = QString::fromUtf8(data);
-    if (line.contains(QChar::ReplacementCharacter))
-        line = QString::fromLatin1(data.toHex(' '));
-    ui->editReceive->insertPlainText(line);
-    ui->editReceive->moveCursor(QTextCursor::End);
+    writeLogLine(QStringLiteral("[FORWARD_GATE] state=%1").arg(m_plcForwardAllowed ? QStringLiteral("ON")
+                                                                                   : QStringLiteral("OFF")));
 }
 
 void MainWindow::onTcpError(QAbstractSocket::SocketError)

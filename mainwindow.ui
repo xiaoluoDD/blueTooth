@@ -155,23 +155,6 @@
      </layout>
     </item>
     <item>
-     <widget class="QLabel" name="labelReceiveTitle">
-      <property name="text">
-       <string>接收区</string>
-      </property>
-     </widget>
-    </item>
-    <item>
-     <widget class="QPlainTextEdit" name="editReceive">
-      <property name="readOnly">
-       <bool>true</bool>
-      </property>
-      <property name="placeholderText">
-       <string>串口收到的数据将显示在这里…</string>
-      </property>
-     </widget>
-    </item>
-    <item>
      <widget class="QGroupBox" name="groupGauges">
       <property name="title">
        <string>千分表读数（DT 行以回车 0x0D 结尾；每行第 8～20 字节为测量值，首行→表 1、次行→表 2）</string>
@@ -334,13 +317,6 @@
          </size>
         </property>
        </spacer>
-      </item>
-      <item>
-       <widget class="QPushButton" name="btnClearReceive">
-        <property name="text">
-         <string>清空接收</string>
-        </property>
-       </widget>
       </item>
      </layout>
     </item>

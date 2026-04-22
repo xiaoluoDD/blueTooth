@@ -2,6 +2,7 @@
 #define MAINWINDOW_H
 
 #include <QByteArray>
+#include <QDate>
 #include <QMainWindow>
 #include <QSerialPort>
 #include <QTcpSocket>
@@ -40,13 +41,14 @@ private slots:
     void onAutoSendTick();
 
 private:
-    void appendReceive(const QByteArray &data);
     QByteArray buildSendPayload() const;
     void applyPlcForwardGateFromTcp(const QByteArray &data);
     void updatePlcForwardGateUi();
     void appendSerialForGaugeParsing(const QByteArray &chunk);
     void clearGaugeDisplays();
     void setupGaugeDialLook();
+    void writeLogLine(const QString &line);
+    QString bytesToLogPayload(const QByteArray &data) const;
 
     Ui::MainWindow *ui;
     QSerialPort *m_serial = nullptr;
@@ -60,6 +62,8 @@ private:
     QByteArray m_serialGaugeBuffer;
     /// 下一行解析结果写入千分表 1 还是 2（两行一对：先 1 后 2）。
     bool m_nextGaugeLineToFirst = true;
+    /// 当前日志文件对应日期（跨天时自动切换）。
+    QDate m_logDate;
 };
 
 #endif // MAINWINDOW_H

@@ -56,8 +56,6 @@ public:
     QVBoxLayout *verticalLayout_status;
     QLabel *labelSerialState;
     QLabel *labelTcpState;
-    QLabel *labelReceiveTitle;
-    QPlainTextEdit *editReceive;
     QGroupBox *groupGauges;
     QGridLayout *gridGauges;
     QLabel *labelGauge1;
@@ -73,7 +71,6 @@ public:
     QSpinBox *spinIntervalMs;
     QLabel *labelHzHint;
     QSpacerItem *horizontalSpacer;
-    QPushButton *btnClearReceive;
 
     void setupUi(QMainWindow *MainWindow)
     {
@@ -192,17 +189,6 @@ public:
 
         verticalLayout_main->addLayout(horizontalLayout_top);
 
-        labelReceiveTitle = new QLabel(centralwidget);
-        labelReceiveTitle->setObjectName("labelReceiveTitle");
-
-        verticalLayout_main->addWidget(labelReceiveTitle);
-
-        editReceive = new QPlainTextEdit(centralwidget);
-        editReceive->setObjectName("editReceive");
-        editReceive->setReadOnly(true);
-
-        verticalLayout_main->addWidget(editReceive);
-
         groupGauges = new QGroupBox(centralwidget);
         groupGauges->setObjectName("groupGauges");
         gridGauges = new QGridLayout(groupGauges);
@@ -289,12 +275,6 @@ public:
 
         horizontalLayout_send->addItem(horizontalSpacer);
 
-        btnClearReceive = new QPushButton(centralwidget);
-        btnClearReceive->setObjectName("btnClearReceive");
-
-        horizontalLayout_send->addWidget(btnClearReceive);
-
-
         verticalLayout_main->addLayout(horizontalLayout_send);
 
         MainWindow->setCentralWidget(centralwidget);
@@ -330,8 +310,6 @@ public:
         groupStatus->setTitle(QCoreApplication::translate("MainWindow", "\347\212\266\346\200\201", nullptr));
         labelSerialState->setText(QCoreApplication::translate("MainWindow", "\344\270\262\345\217\243\357\274\232\346\234\252\346\211\223\345\274\200", nullptr));
         labelTcpState->setText(QCoreApplication::translate("MainWindow", "TCP\357\274\232\346\234\252\350\277\236\346\216\245", nullptr));
-        labelReceiveTitle->setText(QCoreApplication::translate("MainWindow", "\346\216\245\346\224\266\345\214\272", nullptr));
-        editReceive->setPlaceholderText(QCoreApplication::translate("MainWindow", "\344\270\262\345\217\243\346\224\266\345\210\260\347\232\204\346\225\260\346\215\256\345\260\206\346\230\276\347\244\272\345\234\250\350\277\231\351\207\214\342\200\246", nullptr));
         groupGauges->setTitle(QCoreApplication::translate("MainWindow", "Dial gauges (DT lines end with CR; bytes 8~20 per line; line1/line2)", nullptr));
         labelGauge1->setText(QCoreApplication::translate("MainWindow", "Gauge 1", nullptr));
         labelGauge2->setText(QCoreApplication::translate("MainWindow", "Gauge 2", nullptr));
@@ -343,7 +321,6 @@ public:
         checkAutoSend->setText(QCoreApplication::translate("MainWindow", "\345\256\232\346\227\266\345\217\221\351\200\201", nullptr));
         labelInterval->setText(QCoreApplication::translate("MainWindow", "\351\227\264\351\232\224(ms)", nullptr));
         labelHzHint->setText(QCoreApplication::translate("MainWindow", "\357\274\210\347\272\246 1.0 Hz\357\274\211", nullptr));
-        btnClearReceive->setText(QCoreApplication::translate("MainWindow", "\346\270\205\347\251\272\346\216\245\346\224\266", nullptr));
     } // retranslateUi
 
 };
