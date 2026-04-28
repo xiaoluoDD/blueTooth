@@ -15,6 +15,7 @@
 #include <QSerialPortInfo>
 #include <QTcpSocket>
 #include <QTimer>
+#include <QRegularExpression>
 
 namespace {
 QString serialErrorString(QSerialPort::SerialPortError e)
@@ -56,6 +57,48 @@ void updateIntervalHint(QLabel *label, int intervalMs)
     label->setText(QStringLiteral("（约 %1 Hz）").arg(hz, 0, 'f', 2));
 }
 
+QSerialPort::DataBits dataBitsFromText(const QString &text)
+{
+    if (text == QStringLiteral("5"))
+        return QSerialPort::Data5;
+    if (text == QStringLiteral("6"))
+        return QSerialPort::Data6;
+    if (text == QStringLiteral("7"))
+        return QSerialPort::Data7;
+    return QSerialPort::Data8;
+}
+
+QSerialPort::Parity parityFromText(const QString &text)
+{
+    if (text == QStringLiteral("Even"))
+        return QSerialPort::EvenParity;
+    if (text == QStringLiteral("Odd"))
+        return QSerialPort::OddParity;
+    if (text == QStringLiteral("Mark"))
+        return QSerialPort::MarkParity;
+    if (text == QStringLiteral("Space"))
+        return QSerialPort::SpaceParity;
+    return QSerialPort::NoParity;
+}
+
+QSerialPort::StopBits stopBitsFromText(const QString &text)
+{
+    if (text == QStringLiteral("1.5"))
+        return QSerialPort::OneAndHalfStop;
+    if (text == QStringLiteral("2"))
+        return QSerialPort::TwoStop;
+    return QSerialPort::OneStop;
+}
+
+QSerialPort::FlowControl flowControlFromText(const QString &text)
+{
+    if (text == QStringLiteral("RTS/CTS"))
+        return QSerialPort::HardwareControl;
+    if (text == QStringLiteral("XON/XOFF"))
+        return QSerialPort::SoftwareControl;
+    return QSerialPort::NoFlowControl;
+}
+
 /// 千分表字段按字节转 ASCII（Latin-1）；只去掉首尾 0x00，避免误删数字里的合法字符。
 QString gaugeFieldToAsciiText(const QByteArray &field)
 {
@@ -90,6 +133,75 @@ QString stripLeadingZerosBeforeDecimal(const QString &input)
 
     return sign + intPart + tail;
 }
+
+/// 将发送区里的常见反斜杠转义（\r \n \t \\）转换为真实字符。
+QString unescapeSendText(const QString &text)
+{
+    QString out;
+    out.reserve(text.size());
+    for (int i = 0; i < text.size(); ++i) {
+        const QChar ch = text.at(i);
+        if (ch != QLatin1Char('\\') || i + 1 >= text.size()) {
+            out.append(ch);
+            continue;
+        }
+
+        const QChar next = text.at(i + 1);
+        if (next == QLatin1Char('r')) {
+            out.append(QLatin1Char('\r'));
+            ++i;
+        } else if (next == QLatin1Char('n')) {
+            out.append(QLatin1Char('\n'));
+            ++i;
+        } else if (next == QLatin1Char('t')) {
+            out.append(QLatin1Char('\t'));
+            ++i;
+        } else if (next == QLatin1Char('\\')) {
+            out.append(QLatin1Char('\\'));
+            ++i;
+        } else {
+            // 非约定转义保持原样：例如 \x、\0 等。
+            out.append(ch);
+        }
+    }
+    return out;
+}
+
+/// 从 ASCII 一行里提取表值：
+/// 1) 优先兼容旧 DT 行（按字节位 8~20 提取）；
+/// 2) 否则回退为提取首个数字串（支持 +/- 与小数）。
+bool parseGaugeValueFromAsciiLine(const QByteArray &lineBytes, QString *outText)
+{
+    if (!outText)
+        return false;
+
+    QByteArray line = lineBytes;
+    while (!line.isEmpty() && (line.back() == '\0' || line.back() == ' '))
+        line.chop(1);
+    while (!line.isEmpty() && (line.front() == '\0' || line.front() == ' '))
+        line.remove(0, 1);
+    if (line.isEmpty())
+        return false;
+
+    static constexpr int kMinDtLineDataBytes = 20;
+    static constexpr int kGaugeFieldOffset = 7;
+    static constexpr int kGaugeFieldLength = 13;
+    if (line.startsWith("DT") && line.size() >= kMinDtLineDataBytes) {
+        const QByteArray core = line.left(kMinDtLineDataBytes);
+        const QByteArray field = core.mid(kGaugeFieldOffset, kGaugeFieldLength);
+        *outText = stripLeadingZerosBeforeDecimal(gaugeFieldToAsciiText(field));
+        return !outText->isEmpty();
+    }
+
+    const QString lineText = QString::fromLatin1(line);
+    static const QRegularExpression kNumRe(QStringLiteral("([+-]?\\d+(?:\\.\\d+)?)"));
+    const QRegularExpressionMatch m = kNumRe.match(lineText);
+    if (!m.hasMatch())
+        return false;
+
+    *outText = stripLeadingZerosBeforeDecimal(m.captured(1));
+    return !outText->isEmpty();
+}
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent)
@@ -104,6 +216,10 @@ MainWindow::MainWindow(QWidget *parent)
     m_sendTimer->setTimerType(Qt::CoarseTimer);
 
     ui->comboBaud->setCurrentText(QStringLiteral("115200"));
+    ui->comboDataBits->setCurrentText(QStringLiteral("8"));
+    ui->comboParity->setCurrentText(QStringLiteral("None"));
+    ui->comboStopBits->setCurrentText(QStringLiteral("1"));
+    ui->comboFlowControl->setCurrentText(QStringLiteral("None"));
     updateIntervalHint(ui->labelHzHint, ui->spinIntervalMs->value());
 
     connect(ui->btnRefreshPorts, &QPushButton::clicked, this, &MainWindow::refreshSerialPorts);
@@ -192,6 +308,30 @@ void MainWindow::loadConfig()
         else
             ui->comboBaud->setCurrentText(savedBaud);
     }
+    const QString savedDataBits = cfg.value(QStringLiteral("serial/dataBits"), QStringLiteral("8")).toString();
+    {
+        const int idx = ui->comboDataBits->findText(savedDataBits);
+        if (idx >= 0)
+            ui->comboDataBits->setCurrentIndex(idx);
+    }
+    const QString savedParity = cfg.value(QStringLiteral("serial/parity"), QStringLiteral("None")).toString();
+    {
+        const int idx = ui->comboParity->findText(savedParity);
+        if (idx >= 0)
+            ui->comboParity->setCurrentIndex(idx);
+    }
+    const QString savedStopBits = cfg.value(QStringLiteral("serial/stopBits"), QStringLiteral("1")).toString();
+    {
+        const int idx = ui->comboStopBits->findText(savedStopBits);
+        if (idx >= 0)
+            ui->comboStopBits->setCurrentIndex(idx);
+    }
+    const QString savedFlowControl = cfg.value(QStringLiteral("serial/flowControl"), QStringLiteral("None")).toString();
+    {
+        const int idx = ui->comboFlowControl->findText(savedFlowControl);
+        if (idx >= 0)
+            ui->comboFlowControl->setCurrentIndex(idx);
+    }
 
     const QString savedIp = cfg.value(QStringLiteral("tcp/ip")).toString();
     if (!savedIp.isEmpty())
@@ -206,6 +346,10 @@ void MainWindow::saveSerialConfig()
     QSettings cfg(cfgPath, QSettings::IniFormat);
     cfg.setValue(QStringLiteral("serial/portName"), ui->comboPort->currentData().toString());
     cfg.setValue(QStringLiteral("serial/baudRate"), ui->comboBaud->currentText());
+    cfg.setValue(QStringLiteral("serial/dataBits"), ui->comboDataBits->currentText());
+    cfg.setValue(QStringLiteral("serial/parity"), ui->comboParity->currentText());
+    cfg.setValue(QStringLiteral("serial/stopBits"), ui->comboStopBits->currentText());
+    cfg.setValue(QStringLiteral("serial/flowControl"), ui->comboFlowControl->currentText());
     cfg.sync();
     QMessageBox::information(this, QStringLiteral("保存配置"),
                              QStringLiteral("串口配置已保存到\n%1").arg(cfgPath));
@@ -233,10 +377,10 @@ void MainWindow::toggleSerialPort()
         const QString portName = ui->comboPort->currentData().toString();
         m_serial->setPortName(portName);
         m_serial->setBaudRate(ui->comboBaud->currentText().toInt());
-        m_serial->setDataBits(QSerialPort::Data8);
-        m_serial->setParity(QSerialPort::NoParity);
-        m_serial->setStopBits(QSerialPort::OneStop);
-        m_serial->setFlowControl(QSerialPort::NoFlowControl);
+        m_serial->setDataBits(dataBitsFromText(ui->comboDataBits->currentText()));
+        m_serial->setParity(parityFromText(ui->comboParity->currentText()));
+        m_serial->setStopBits(stopBitsFromText(ui->comboStopBits->currentText()));
+        m_serial->setFlowControl(flowControlFromText(ui->comboFlowControl->currentText()));
 
         if (!m_serial->open(QIODevice::ReadWrite)) {
             QMessageBox::critical(this, QStringLiteral("串口"),
@@ -249,6 +393,10 @@ void MainWindow::toggleSerialPort()
         ui->labelSerialState->setText(QStringLiteral("串口：已打开（%1）").arg(portName));
         ui->comboPort->setEnabled(false);
         ui->comboBaud->setEnabled(false);
+        ui->comboDataBits->setEnabled(false);
+        ui->comboParity->setEnabled(false);
+        ui->comboStopBits->setEnabled(false);
+        ui->comboFlowControl->setEnabled(false);
         ui->btnRefreshPorts->setEnabled(false);
     } else {
         m_sendTimer->stop();
@@ -260,13 +408,19 @@ void MainWindow::toggleSerialPort()
         ui->labelSerialState->setText(QStringLiteral("串口：未打开"));
         ui->comboPort->setEnabled(true);
         ui->comboBaud->setEnabled(true);
+        ui->comboDataBits->setEnabled(true);
+        ui->comboParity->setEnabled(true);
+        ui->comboStopBits->setEnabled(true);
+        ui->comboFlowControl->setEnabled(true);
         ui->btnRefreshPorts->setEnabled(true);
     }
 }
 
 QByteArray MainWindow::buildSendPayload() const
 {
-    return ui->editSend->toPlainText().toUtf8();
+    // 发送区按 ASCII/Latin-1 逐字节发送，超出范围字符会退化为 '?'。
+    const QString normalized = unescapeSendText(ui->editSend->toPlainText());
+    return normalized.toLatin1();
 }
 
 void MainWindow::sendManual()
@@ -320,10 +474,7 @@ void MainWindow::onAutoSendTick()
 
 QString MainWindow::bytesToLogPayload(const QByteArray &data) const
 {
-    const QString ascii = QString::fromLatin1(data);
-    return QStringLiteral("HEX[%1] ASCII[%2]")
-        .arg(QString::fromLatin1(data.toHex(' ')),
-             ascii);
+    return QStringLiteral("ASCII[%1]").arg(QString::fromLatin1(data));
 }
 
 void MainWindow::writeLogLine(const QString &line)
@@ -400,53 +551,38 @@ void MainWindow::appendSerialForGaugeParsing(const QByteArray &chunk)
     if (chunk.isEmpty())
         return;
     m_serialGaugeBuffer.append(chunk);
-    // 每行以 0x0D 结束；单行 20 字节数据 + CR（与 DT10000-000004.5135M 一致）
-    static constexpr int kMinDtLineDataBytes = 20;
-    static constexpr int kGaugeFieldOffset = 7;
-    static constexpr int kGaugeFieldLength = 13;
 
     while (true) {
-        // 去掉第一个 DT 之前的杂字节（如 FA 8E），否则会拼成「乱码+第一行」被判无效，
-        // 却仍删到第一个 CR，把整段第一行丢掉，下一行误写入千分表 1，两块表都显示成第二路数值。
-        const int dtPos = m_serialGaugeBuffer.indexOf("DT");
-        if (dtPos < 0) {
-            if (m_serialGaugeBuffer.size() > 256)
-                m_serialGaugeBuffer.clear();
-            break;
-        }
-        if (dtPos > 0)
-            m_serialGaugeBuffer.remove(0, dtPos);
-
         const int crPos = m_serialGaugeBuffer.indexOf('\r');
-        if (crPos < 0)
+        const int lfPos = m_serialGaugeBuffer.indexOf('\n');
+        int eolPos = -1;
+        if (crPos >= 0 && lfPos >= 0)
+            eolPos = qMin(crPos, lfPos);
+        else if (crPos >= 0)
+            eolPos = crPos;
+        else if (lfPos >= 0)
+            eolPos = lfPos;
+        if (eolPos < 0)
             break;
 
-        // CR 应在第 20 个数据字节之后（下标 0..19 为数据，CR 在下标 20）
-        if (crPos < kMinDtLineDataBytes) {
-            m_serialGaugeBuffer.remove(0, crPos + 1);
-            if (m_serialGaugeBuffer.startsWith('\n'))
-                m_serialGaugeBuffer.remove(0, 1);
-            continue;
+        QByteArray line = m_serialGaugeBuffer.left(eolPos);
+        m_serialGaugeBuffer.remove(0, eolPos + 1);
+        if (!m_serialGaugeBuffer.isEmpty()
+            && ((m_serialGaugeBuffer.front() == '\r' && eolPos == lfPos)
+                || (m_serialGaugeBuffer.front() == '\n' && eolPos == crPos))) {
+            m_serialGaugeBuffer.remove(0, 1);
         }
 
-        QByteArray line = m_serialGaugeBuffer.left(crPos);
-        m_serialGaugeBuffer.remove(0, crPos + 1);
-        if (m_serialGaugeBuffer.startsWith('\n'))
-            m_serialGaugeBuffer.remove(0, 1);
+        QString text;
+        if (!parseGaugeValueFromAsciiLine(line, &text))
+            continue;
 
-        if (line.startsWith("DT")) {
-            const QByteArray core = line.left(kMinDtLineDataBytes);
-            if (core.size() < kMinDtLineDataBytes)
-                continue;
-            const QByteArray field = core.mid(kGaugeFieldOffset, kGaugeFieldLength);
-            const QString text = stripLeadingZerosBeforeDecimal(gaugeFieldToAsciiText(field));
-            if (m_nextGaugeLineToFirst) {
-                ui->labelGaugeDial1->setText(text);
-                m_nextGaugeLineToFirst = false;
-            } else {
-                ui->labelGaugeDial2->setText(text);
-                m_nextGaugeLineToFirst = true;
-            }
+        if (m_nextGaugeLineToFirst) {
+            ui->labelGaugeDial1->setText(text);
+            m_nextGaugeLineToFirst = false;
+        } else {
+            ui->labelGaugeDial2->setText(text);
+            m_nextGaugeLineToFirst = true;
         }
     }
 

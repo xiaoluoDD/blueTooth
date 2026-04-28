@@ -9,8 +9,6 @@
 #ifndef UI_MAINWINDOW_H
 #define UI_MAINWINDOW_H
 
-#include <QtCore/QSize>
-#include <QtCore/QString>
 #include <QtCore/QVariant>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QCheckBox>
@@ -43,6 +41,14 @@ public:
     QPushButton *btnRefreshPorts;
     QLabel *labelBaud;
     QComboBox *comboBaud;
+    QLabel *labelDataBits;
+    QComboBox *comboDataBits;
+    QLabel *labelParity;
+    QComboBox *comboParity;
+    QLabel *labelStopBits;
+    QComboBox *comboStopBits;
+    QLabel *labelFlowControl;
+    QComboBox *comboFlowControl;
     QPushButton *btnSaveSerialConfig;
     QPushButton *btnSerialToggle;
     QGroupBox *groupPlc;
@@ -122,15 +128,70 @@ public:
 
         gridSerial->addWidget(comboBaud, 1, 1, 1, 2);
 
+        labelDataBits = new QLabel(groupSerial);
+        labelDataBits->setObjectName("labelDataBits");
+
+        gridSerial->addWidget(labelDataBits, 2, 0, 1, 1);
+
+        comboDataBits = new QComboBox(groupSerial);
+        comboDataBits->addItem(QString());
+        comboDataBits->addItem(QString());
+        comboDataBits->addItem(QString());
+        comboDataBits->addItem(QString());
+        comboDataBits->setObjectName("comboDataBits");
+
+        gridSerial->addWidget(comboDataBits, 2, 1, 1, 2);
+
+        labelParity = new QLabel(groupSerial);
+        labelParity->setObjectName("labelParity");
+
+        gridSerial->addWidget(labelParity, 3, 0, 1, 1);
+
+        comboParity = new QComboBox(groupSerial);
+        comboParity->addItem(QString());
+        comboParity->addItem(QString());
+        comboParity->addItem(QString());
+        comboParity->addItem(QString());
+        comboParity->addItem(QString());
+        comboParity->setObjectName("comboParity");
+
+        gridSerial->addWidget(comboParity, 3, 1, 1, 2);
+
+        labelStopBits = new QLabel(groupSerial);
+        labelStopBits->setObjectName("labelStopBits");
+
+        gridSerial->addWidget(labelStopBits, 4, 0, 1, 1);
+
+        comboStopBits = new QComboBox(groupSerial);
+        comboStopBits->addItem(QString());
+        comboStopBits->addItem(QString());
+        comboStopBits->addItem(QString());
+        comboStopBits->setObjectName("comboStopBits");
+
+        gridSerial->addWidget(comboStopBits, 4, 1, 1, 2);
+
+        labelFlowControl = new QLabel(groupSerial);
+        labelFlowControl->setObjectName("labelFlowControl");
+
+        gridSerial->addWidget(labelFlowControl, 5, 0, 1, 1);
+
+        comboFlowControl = new QComboBox(groupSerial);
+        comboFlowControl->addItem(QString());
+        comboFlowControl->addItem(QString());
+        comboFlowControl->addItem(QString());
+        comboFlowControl->setObjectName("comboFlowControl");
+
+        gridSerial->addWidget(comboFlowControl, 5, 1, 1, 2);
+
         btnSaveSerialConfig = new QPushButton(groupSerial);
         btnSaveSerialConfig->setObjectName("btnSaveSerialConfig");
 
-        gridSerial->addWidget(btnSaveSerialConfig, 2, 0, 1, 3);
+        gridSerial->addWidget(btnSaveSerialConfig, 6, 0, 1, 3);
 
         btnSerialToggle = new QPushButton(groupSerial);
         btnSerialToggle->setObjectName("btnSerialToggle");
 
-        gridSerial->addWidget(btnSerialToggle, 3, 0, 1, 3);
+        gridSerial->addWidget(btnSerialToggle, 7, 0, 1, 3);
 
 
         horizontalLayout_top->addWidget(groupSerial);
@@ -287,6 +348,7 @@ public:
 
         horizontalLayout_send->addItem(horizontalSpacer);
 
+
         verticalLayout_main->addLayout(horizontalLayout_send);
 
         MainWindow->setCentralWidget(centralwidget);
@@ -312,25 +374,48 @@ public:
         comboBaud->setItemText(6, QCoreApplication::translate("MainWindow", "460800", nullptr));
         comboBaud->setItemText(7, QCoreApplication::translate("MainWindow", "921600", nullptr));
 
+        labelDataBits->setText(QCoreApplication::translate("MainWindow", "\346\225\260\346\215\256\344\275\215", nullptr));
+        comboDataBits->setItemText(0, QCoreApplication::translate("MainWindow", "5", nullptr));
+        comboDataBits->setItemText(1, QCoreApplication::translate("MainWindow", "6", nullptr));
+        comboDataBits->setItemText(2, QCoreApplication::translate("MainWindow", "7", nullptr));
+        comboDataBits->setItemText(3, QCoreApplication::translate("MainWindow", "8", nullptr));
+
+        labelParity->setText(QCoreApplication::translate("MainWindow", "\346\240\241\351\252\214\344\275\215", nullptr));
+        comboParity->setItemText(0, QCoreApplication::translate("MainWindow", "None", nullptr));
+        comboParity->setItemText(1, QCoreApplication::translate("MainWindow", "Even", nullptr));
+        comboParity->setItemText(2, QCoreApplication::translate("MainWindow", "Odd", nullptr));
+        comboParity->setItemText(3, QCoreApplication::translate("MainWindow", "Mark", nullptr));
+        comboParity->setItemText(4, QCoreApplication::translate("MainWindow", "Space", nullptr));
+
+        labelStopBits->setText(QCoreApplication::translate("MainWindow", "\345\201\234\346\255\242\344\275\215", nullptr));
+        comboStopBits->setItemText(0, QCoreApplication::translate("MainWindow", "1", nullptr));
+        comboStopBits->setItemText(1, QCoreApplication::translate("MainWindow", "1.5", nullptr));
+        comboStopBits->setItemText(2, QCoreApplication::translate("MainWindow", "2", nullptr));
+
+        labelFlowControl->setText(QCoreApplication::translate("MainWindow", "\346\265\201\346\216\247", nullptr));
+        comboFlowControl->setItemText(0, QCoreApplication::translate("MainWindow", "None", nullptr));
+        comboFlowControl->setItemText(1, QCoreApplication::translate("MainWindow", "RTS/CTS", nullptr));
+        comboFlowControl->setItemText(2, QCoreApplication::translate("MainWindow", "XON/XOFF", nullptr));
+
         btnSaveSerialConfig->setText(QCoreApplication::translate("MainWindow", "\344\277\235\345\255\230\344\270\262\345\217\243\351\205\215\347\275\256", nullptr));
         btnSerialToggle->setText(QCoreApplication::translate("MainWindow", "\346\211\223\345\274\200\344\270\262\345\217\243", nullptr));
         groupPlc->setTitle(QCoreApplication::translate("MainWindow", "PLC\357\274\210TCP \346\234\215\345\212\241\347\253\257\357\274\211", nullptr));
         labelPlcIp->setText(QCoreApplication::translate("MainWindow", "IP", nullptr));
         editPlcIp->setPlaceholderText(QCoreApplication::translate("MainWindow", "\344\276\213\345\246\202 192.168.1.10", nullptr));
         labelPlcPort->setText(QCoreApplication::translate("MainWindow", "\347\253\257\345\217\243", nullptr));
-        labelPlcForwardGate->setText(QCoreApplication::translate("MainWindow", "\350\275\254\345\217\221\351\227\250\346\216\247\357\274\232\346\234\252\350\277\236\346\216\245 PLC", nullptr));
+        labelPlcForwardGate->setText(QCoreApplication::translate("MainWindow", "\350\275\254\345\217\221\351\227\250\346\216\247\357\274\232\346\234\252\350\277\236\346\216\245 PLC\357\274\210\351\227\250\346\216\247\345\255\227\350\212\202 0x01/0x00\357\274\211", nullptr));
         btnSaveTcpConfig->setText(QCoreApplication::translate("MainWindow", "\344\277\235\345\255\230 TCP \351\205\215\347\275\256", nullptr));
         btnTcpToggle->setText(QCoreApplication::translate("MainWindow", "\350\277\236\346\216\245 PLC", nullptr));
         groupStatus->setTitle(QCoreApplication::translate("MainWindow", "\347\212\266\346\200\201", nullptr));
         labelSerialState->setText(QCoreApplication::translate("MainWindow", "\344\270\262\345\217\243\357\274\232\346\234\252\346\211\223\345\274\200", nullptr));
         labelTcpState->setText(QCoreApplication::translate("MainWindow", "TCP\357\274\232\346\234\252\350\277\236\346\216\245", nullptr));
-        groupGauges->setTitle(QCoreApplication::translate("MainWindow", "Dial gauges (DT lines end with CR; bytes 8~20 per line; line1/line2)", nullptr));
-        labelGauge1->setText(QCoreApplication::translate("MainWindow", "Gauge 1", nullptr));
-        labelGauge2->setText(QCoreApplication::translate("MainWindow", "Gauge 2", nullptr));
+        groupGauges->setTitle(QCoreApplication::translate("MainWindow", "\345\215\203\345\210\206\350\241\250\350\257\273\346\225\260\357\274\210DT \350\241\214\344\273\245\345\233\236\350\275\246 0x0D \347\273\223\345\260\276\357\274\233\346\257\217\350\241\214\347\254\254 8\357\275\23620 \345\255\227\350\212\202\344\270\272\346\265\213\351\207\217\345\200\274\357\274\214\351\246\226\350\241\214\342\206\222\350\241\250 1\343\200\201\346\254\241\350\241\214\342\206\222\350\241\250 2\357\274\211", nullptr));
+        labelGauge1->setText(QCoreApplication::translate("MainWindow", "\345\215\203\345\210\206\350\241\250 1", nullptr));
+        labelGauge2->setText(QCoreApplication::translate("MainWindow", "\345\215\203\345\210\206\350\241\250 2", nullptr));
         labelGaugeDial1->setText(QCoreApplication::translate("MainWindow", "\342\200\224", nullptr));
         labelGaugeDial2->setText(QCoreApplication::translate("MainWindow", "\342\200\224", nullptr));
-        labelSendTitle->setText(QCoreApplication::translate("MainWindow", "\345\217\221\351\200\201\345\214\272\357\274\210\345\217\257\346\211\213\345\212\250\350\276\223\345\205\245\350\257\267\346\261\202\346\214\207\344\273\244\357\274\211", nullptr));
-        editSend->setPlaceholderText(QCoreApplication::translate("MainWindow", "\350\276\223\345\205\245\350\246\201\345\217\221\351\200\201\345\210\260\344\270\262\345\217\243\347\232\204\345\206\205\345\256\271\342\200\246", nullptr));
+        labelSendTitle->setText(QCoreApplication::translate("MainWindow", "\345\217\221\351\200\201\345\214\272\357\274\210ASCII \346\226\207\346\234\254\345\217\221\351\200\201\357\274\211", nullptr));
+        editSend->setPlaceholderText(QCoreApplication::translate("MainWindow", "\350\276\223\345\205\245\350\246\201\345\217\221\351\200\201\345\210\260\344\270\262\345\217\243\347\232\204 ASCII \345\206\205\345\256\271\342\200\246", nullptr));
         btnSendOnce->setText(QCoreApplication::translate("MainWindow", "\347\253\213\345\215\263\345\217\221\351\200\201", nullptr));
         checkAutoSend->setText(QCoreApplication::translate("MainWindow", "\345\256\232\346\227\266\345\217\221\351\200\201", nullptr));
         labelInterval->setText(QCoreApplication::translate("MainWindow", "\351\227\264\351\232\224(ms)", nullptr));
