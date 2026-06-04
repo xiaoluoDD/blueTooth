@@ -15,9 +15,16 @@
 #include <QSerialPortInfo>
 #include <QTcpSocket>
 #include <QTimer>
-#include <QRegularExpression>
 
 namespace {
+/// PLC 启动定时发送时固定下发的 U-WAVE 读数命令（不读发送区）。
+constexpr char kPlcAutoSendPayload[] = "DR1FF0000\r";
+
+QByteArray plcAutoSendPayload()
+{
+    return QByteArray(kPlcAutoSendPayload);
+}
+
 QString serialErrorString(QSerialPort::SerialPortError e)
 {
     switch (e) {
@@ -167,39 +174,34 @@ QString unescapeSendText(const QString &text)
     return out;
 }
 
-/// 从 ASCII 一行里提取表值：
-/// 1) 优先兼容旧 DT 行（按字节位 8~20 提取）；
-/// 2) 否则回退为提取首个数字串（支持 +/- 与小数）。
-bool parseGaugeValueFromAsciiLine(const QByteArray &lineBytes, QString *outText)
+QByteArray trimSerialLineEdges(QByteArray line)
 {
-    if (!outText)
-        return false;
-
-    QByteArray line = lineBytes;
     while (!line.isEmpty() && (line.back() == '\0' || line.back() == ' '))
         line.chop(1);
     while (!line.isEmpty() && (line.front() == '\0' || line.front() == ' '))
         line.remove(0, 1);
-    if (line.isEmpty())
+    return line;
+}
+
+/// 从 DT 行提取表值（按字节位 8~20）。
+bool parseGaugeValueFromDtLine(const QByteArray &lineBytes, QString *outText)
+{
+    if (!outText)
+        return false;
+
+    const QByteArray line = trimSerialLineEdges(lineBytes);
+    if (!line.startsWith("DT"))
         return false;
 
     static constexpr int kMinDtLineDataBytes = 20;
     static constexpr int kGaugeFieldOffset = 7;
     static constexpr int kGaugeFieldLength = 13;
-    if (line.startsWith("DT") && line.size() >= kMinDtLineDataBytes) {
-        const QByteArray core = line.left(kMinDtLineDataBytes);
-        const QByteArray field = core.mid(kGaugeFieldOffset, kGaugeFieldLength);
-        *outText = stripLeadingZerosBeforeDecimal(gaugeFieldToAsciiText(field));
-        return !outText->isEmpty();
-    }
-
-    const QString lineText = QString::fromLatin1(line);
-    static const QRegularExpression kNumRe(QStringLiteral("([+-]?\\d+(?:\\.\\d+)?)"));
-    const QRegularExpressionMatch m = kNumRe.match(lineText);
-    if (!m.hasMatch())
+    if (line.size() < kMinDtLineDataBytes)
         return false;
 
-    *outText = stripLeadingZerosBeforeDecimal(m.captured(1));
+    const QByteArray core = line.left(kMinDtLineDataBytes);
+    const QByteArray field = core.mid(kGaugeFieldOffset, kGaugeFieldLength);
+    *outText = stripLeadingZerosBeforeDecimal(gaugeFieldToAsciiText(field));
     return !outText->isEmpty();
 }
 } // namespace
@@ -398,9 +400,10 @@ void MainWindow::toggleSerialPort()
         ui->comboStopBits->setEnabled(false);
         ui->comboFlowControl->setEnabled(false);
         ui->btnRefreshPorts->setEnabled(false);
+        if (m_plcForwardAllowed)
+            setTimedSendEnabled(true);
     } else {
-        m_sendTimer->stop();
-        ui->checkAutoSend->setChecked(false);
+        setTimedSendEnabled(false);
         clearGaugeDisplays();
         m_serial->close();
         m_serialOpen = false;
@@ -440,18 +443,42 @@ void MainWindow::sendManual()
     }
 }
 
-void MainWindow::onAutoSendToggled(bool on)
+void MainWindow::setTimedSendEnabled(bool enabled)
 {
-    if (on) {
+    if (enabled) {
         if (!m_serialOpen) {
+            writeLogLine(QStringLiteral("[PLC_AUTO_SEND] skip: serial not open"));
+            ui->checkAutoSend->blockSignals(true);
             ui->checkAutoSend->setChecked(false);
-            QMessageBox::information(this, QStringLiteral("定时发送"), QStringLiteral("请先打开串口。"));
+            ui->checkAutoSend->blockSignals(false);
+            m_sendTimer->stop();
             return;
         }
+        ui->checkAutoSend->blockSignals(true);
+        ui->checkAutoSend->setChecked(true);
+        ui->checkAutoSend->blockSignals(false);
         m_sendTimer->start(ui->spinIntervalMs->value());
+        writeLogLine(QStringLiteral("[AUTO_SEND] ON %1 interval=%2 ms")
+                         .arg(bytesToLogPayload(plcAutoSendPayload()))
+                         .arg(ui->spinIntervalMs->value()));
+        sendPlcAutoReadCommand();
     } else {
         m_sendTimer->stop();
+        ui->checkAutoSend->blockSignals(true);
+        ui->checkAutoSend->setChecked(false);
+        ui->checkAutoSend->blockSignals(false);
+        writeLogLine(QStringLiteral("[AUTO_SEND] OFF"));
     }
+}
+
+void MainWindow::onAutoSendToggled(bool on)
+{
+    if (on && !m_serialOpen) {
+        ui->checkAutoSend->setChecked(false);
+        QMessageBox::information(this, QStringLiteral("定时发送"), QStringLiteral("请先打开串口。"));
+        return;
+    }
+    setTimedSendEnabled(on);
 }
 
 void MainWindow::onSendIntervalMsChanged(int ms)
@@ -461,15 +488,18 @@ void MainWindow::onSendIntervalMsChanged(int ms)
         m_sendTimer->start(ms);
 }
 
-void MainWindow::onAutoSendTick()
+void MainWindow::sendPlcAutoReadCommand()
 {
     if (!m_serialOpen)
         return;
-    const QByteArray payload = buildSendPayload();
-    if (!payload.isEmpty()) {
-        m_serial->write(payload);
-        writeLogLine(QStringLiteral("[SERIAL_TX_AUTO] %1").arg(bytesToLogPayload(payload)));
-    }
+    const QByteArray payload = plcAutoSendPayload();
+    m_serial->write(payload);
+    writeLogLine(QStringLiteral("[SERIAL_TX_AUTO] %1").arg(bytesToLogPayload(payload)));
+}
+
+void MainWindow::onAutoSendTick()
+{
+    sendPlcAutoReadCommand();
 }
 
 QString MainWindow::bytesToLogPayload(const QByteArray &data) const
@@ -507,15 +537,15 @@ void MainWindow::updatePlcForwardGateUi()
 {
     if (!m_tcpConnected) {
         ui->labelPlcForwardGate->setText(
-            QStringLiteral("转发门控：未连接（连接后仅根据 PLC 下发的 0x01/0x00 自动开停串口→PLC 转发）"));
+            QStringLiteral("PLC 控制：未连接（0x01=允许转发 DT 并启动定时发送；0x00=停止转发并停止定时发送）"));
         return;
     }
     if (m_plcForwardAllowed) {
         ui->labelPlcForwardGate->setText(
-            QStringLiteral("转发门控：已允许（PLC 已发 0x01）— 串口接收会转发到 PLC"));
+            QStringLiteral("PLC 控制：运行中（已收 0x01）— 转发 DT 到 PLC，定时发送已启动"));
     } else {
         ui->labelPlcForwardGate->setText(
-            QStringLiteral("转发门控：已停止（等待 PLC 发单字节 0x01；发 0x00 会保持停止）"));
+            QStringLiteral("PLC 控制：已停止（等待 0x01；收到 0x00 将停止转发与定时发送）"));
     }
 }
 
@@ -528,10 +558,12 @@ void MainWindow::applyPlcForwardGateFromTcp(const QByteArray &data)
             if (!m_plcForwardAllowed)
                 changed = true;
             m_plcForwardAllowed = true;
+            setTimedSendEnabled(true);
         } else if (b == 0x00) {
             if (m_plcForwardAllowed)
                 changed = true;
             m_plcForwardAllowed = false;
+            setTimedSendEnabled(false);
         }
     }
     if (changed)
@@ -546,10 +578,12 @@ void MainWindow::clearGaugeDisplays()
     ui->labelGaugeDial2->setText(QStringLiteral("—"));
 }
 
-void MainWindow::appendSerialForGaugeParsing(const QByteArray &chunk)
+QByteArray MainWindow::processSerialReceivedChunk(const QByteArray &chunk)
 {
+    QByteArray dtForwardPayload;
     if (chunk.isEmpty())
-        return;
+        return dtForwardPayload;
+
     m_serialGaugeBuffer.append(chunk);
 
     while (true) {
@@ -565,6 +599,7 @@ void MainWindow::appendSerialForGaugeParsing(const QByteArray &chunk)
         if (eolPos < 0)
             break;
 
+        const char eolChar = m_serialGaugeBuffer.at(eolPos);
         QByteArray line = m_serialGaugeBuffer.left(eolPos);
         m_serialGaugeBuffer.remove(0, eolPos + 1);
         if (!m_serialGaugeBuffer.isEmpty()
@@ -573,8 +608,15 @@ void MainWindow::appendSerialForGaugeParsing(const QByteArray &chunk)
             m_serialGaugeBuffer.remove(0, 1);
         }
 
+        const QByteArray trimmed = trimSerialLineEdges(line);
+        if (trimmed.startsWith("ST") || !trimmed.startsWith("DT"))
+            continue;
+
+        dtForwardPayload.append(line);
+        dtForwardPayload.append(eolChar);
+
         QString text;
-        if (!parseGaugeValueFromAsciiLine(line, &text))
+        if (!parseGaugeValueFromDtLine(line, &text))
             continue;
 
         if (m_nextGaugeLineToFirst) {
@@ -588,17 +630,20 @@ void MainWindow::appendSerialForGaugeParsing(const QByteArray &chunk)
 
     if (m_serialGaugeBuffer.size() > 8192)
         m_serialGaugeBuffer.clear();
+
+    return dtForwardPayload;
 }
 
 void MainWindow::onSerialReadyRead()
 {
     const QByteArray chunk = m_serial->readAll();
     writeLogLine(QStringLiteral("[SERIAL_RX] %1").arg(bytesToLogPayload(chunk)));
-    appendSerialForGaugeParsing(chunk);
+    const QByteArray dtForwardPayload = processSerialReceivedChunk(chunk);
 
-    if (m_tcp->state() == QAbstractSocket::ConnectedState && m_plcForwardAllowed) {
-        m_tcp->write(chunk);
-        writeLogLine(QStringLiteral("[TCP_TX_FORWARD] %1").arg(bytesToLogPayload(chunk)));
+    if (m_tcp->state() == QAbstractSocket::ConnectedState && m_plcForwardAllowed
+        && !dtForwardPayload.isEmpty()) {
+        m_tcp->write(dtForwardPayload);
+        writeLogLine(QStringLiteral("[TCP_TX_FORWARD_DT] %1").arg(bytesToLogPayload(dtForwardPayload)));
     }
 }
 
@@ -635,6 +680,7 @@ void MainWindow::onTcpConnected()
 {
     m_tcpConnected = true;
     m_plcForwardAllowed = false;
+    setTimedSendEnabled(false);
     ui->btnTcpToggle->setEnabled(true);
     ui->btnTcpToggle->setText(QStringLiteral("断开 PLC"));
     ui->editPlcIp->setEnabled(false);
@@ -650,6 +696,7 @@ void MainWindow::onTcpDisconnected()
 {
     m_tcpConnected = false;
     m_plcForwardAllowed = false;
+    setTimedSendEnabled(false);
     ui->btnTcpToggle->setEnabled(true);
     ui->btnTcpToggle->setText(QStringLiteral("连接 PLC"));
     ui->editPlcIp->setEnabled(true);

@@ -178,7 +178,7 @@
          <item row="2" column="0" colspan="2">
           <widget class="QLabel" name="labelPlcForwardGate">
            <property name="text">
-            <string>转发门控：未连接 PLC（门控字节 0x01/0x00）</string>
+            <string>PLC 控制：未连接（0x01=转发 DT 并定时发送；0x00=全部停止）</string>
            </property>
            <property name="wordWrap">
             <bool>true</bool>
@@ -230,7 +230,7 @@
     <item>
      <widget class="QGroupBox" name="groupGauges">
       <property name="title">
-       <string>千分表读数（DT 行以回车 0x0D 结尾；每行第 8～20 字节为测量值，首行→表 1、次行→表 2）</string>
+       <string>千分表读数（仅 DT 测量行；忽略 ST 状态行。DT 以回车 0x0D 结尾，第 8～20 字节为测量值，首行→表 1、次行→表 2；转发 PLC 亦仅 DT）</string>
       </property>
       <layout class="QGridLayout" name="gridGauges">
        <property name="horizontalSpacing">
@@ -328,7 +328,7 @@
     <item>
      <widget class="QPlainTextEdit" name="editSend">
       <property name="placeholderText">
-       <string>输入要发送到串口的 ASCII 内容…</string>
+       <string>仅用于「立即发送」；定时发送（含 PLC 发 0x01）固定为 DR1FF0000\r</string>
       </property>
      </widget>
     </item>
